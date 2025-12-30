@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Vehicles collection - users can only access their own vehicles
+    match /vehicles/{vehicleId} {
+      // Allow read and write only if authenticated and userId matches
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.userId;
+      // Allow create only if authenticated and userId is set correctly
+      allow create: if request.auth != null && 
+                      request.auth.uid == request.resource.data.userId;
+    }
+    
+    // Fuel entries collection - users can only access their own entries
+    match /fuelEntries/{entryId} {
+      // Allow read and write only if authenticated and userId matches
+      allow read, write: if request.auth != null && 
+                           request.auth.uid == resource.data.userId;
+      // Allow create only if authenticated and userId is set correctly
+      allow create: if request.auth != null && 
+                      request.auth.uid == request.resource.data.userId;
+    }
+  }
+}
+
