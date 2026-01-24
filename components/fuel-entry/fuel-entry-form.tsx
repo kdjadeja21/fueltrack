@@ -116,7 +116,7 @@ export function FuelEntryForm({
   const originalAmount = amountPaid + (discountAmount || 0);
   
   // Calculate price per unit based on amount paid (final amount)
-  const pricePerUnit = fuelQuantity > 0 ? calculatePricePerUnit(amountPaid, fuelQuantity) : 0;
+  const pricePerUnit = fuelQuantity > 0 ? calculatePricePerUnit(originalAmount, fuelQuantity) : 0;
 
   // Reset form when entry prop changes or dialog opens
   useEffect(() => {

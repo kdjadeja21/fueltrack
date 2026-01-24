@@ -89,7 +89,8 @@ export function useFuelEntries(options: UseFuelEntriesOptions = {}) {
       setIsLoading(true);
       try {
         const entryId = uuidv4();
-        const pricePerUnit = calculatePricePerUnit(data.amountPaid, data.fuelQuantity);
+        const originalAmount = data.amountPaid + (data.discountAmount || 0);
+        const pricePerUnit = calculatePricePerUnit(originalAmount, data.fuelQuantity);
 
         const entry = {
           entryId,
@@ -140,7 +141,8 @@ export function useFuelEntries(options: UseFuelEntriesOptions = {}) {
         if (data.amountPaid !== undefined || data.fuelQuantity !== undefined) {
           const amountPaid = data.amountPaid ?? entry.amountPaid;
           const fuelQuantity = data.fuelQuantity ?? entry.fuelQuantity;
-          updateData.pricePerUnit = calculatePricePerUnit(amountPaid, fuelQuantity);
+          const originalAmount = amountPaid + (data.discountAmount || 0);
+          updateData.pricePerUnit = calculatePricePerUnit(originalAmount, fuelQuantity);
         }
 
         // Convert date to timestamp if provided
