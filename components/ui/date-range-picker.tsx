@@ -6,6 +6,7 @@ import { DateRange } from "react-day-picker"
 import { format } from "date-fns"
 
 import { cn } from "@/lib/utils"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import {
@@ -13,13 +14,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 
 interface DateRangePickerProps {
   dateRange?: DateRange
@@ -34,18 +28,23 @@ export function DateRangePicker({
   presets = [],
   placeholder = "Pick a date range",
 }: DateRangePickerProps) {
+  const isMobile = useIsMobile()
   const [selectedPreset, setSelectedPreset] = React.useState<string>("custom")
   const [open, setOpen] = React.useState(false)
+  const [draftRange, setDraftRange] = React.useState<DateRange | undefined>(
+    dateRange
+  )
 
-  // Helper to normalize date to midnight (remove time component)
   const normalizeDate = React.useCallback((date: Date): Date => {
     const normalized = new Date(date)
     normalized.setHours(0, 0, 0, 0)
     return normalized
   }, [])
 
-  // Helper function to compare dates (ignoring time)
-  const areDatesEqual = (date1: Date | undefined, date2: Date | undefined): boolean => {
+  const areDatesEqual = (
+    date1: Date | undefined,
+    date2: Date | undefined
+  ): boolean => {
     if (!date1 || !date2) return false
     return (
       date1.getFullYear() === date2.getFullYear() &&
@@ -54,7 +53,6 @@ export function DateRangePicker({
     )
   }
 
-  // Detect which preset matches the current dateRange
   React.useEffect(() => {
     if (!dateRange?.from || !dateRange?.to) {
       setSelectedPreset("custom")
@@ -79,56 +77,81 @@ export function DateRangePicker({
   const handlePresetChange = (value: string) => {
     setSelectedPreset(value)
     if (value === "custom") return
-    
+
     const preset = presets.find((p) => p.value === value)
     if (preset) {
       const presetRange = preset.getRange()
-      // Normalize dates before passing to parent
       const normalizedRange: DateRange = {
         from: presetRange.from ? normalizeDate(presetRange.from) : undefined,
         to: presetRange.to ? normalizeDate(presetRange.to) : undefined,
       }
+      setDraftRange(normalizedRange)
       onDateRangeChange(normalizedRange)
-      setOpen(false) // Close popover when preset is selected
-    }
-  }
-
-  const handleDateSelect = (range: DateRange | undefined) => {
-    setSelectedPreset("custom")
-    // Normalize dates before passing to parent
-    const normalizedRange: DateRange | undefined = range
-      ? {
-          from: range.from ? normalizeDate(range.from) : undefined,
-          to: range.to ? normalizeDate(range.to) : undefined,
-        }
-      : undefined
-    onDateRangeChange(normalizedRange)
-    // Close popover when a complete range is selected (both from and to dates)
-    if (normalizedRange?.from && normalizedRange?.to) {
       setOpen(false)
     }
   }
 
-  // Memoize normalized dateRange to ensure stable references for Calendar
-  const normalizedDateRange = React.useMemo(() => {
-    if (!dateRange) return undefined
-    return {
-      from: dateRange.from ? normalizeDate(dateRange.from) : undefined,
-      to: dateRange.to ? normalizeDate(dateRange.to) : undefined,
+  React.useEffect(() => {
+    if (!open) {
+      setDraftRange(dateRange)
     }
-  }, [dateRange, normalizeDate])
+  }, [dateRange, open])
+
+  const normalizeRange = React.useCallback(
+    (range: DateRange | undefined): DateRange | undefined => {
+      if (!range) return undefined
+      return {
+        from: range.from ? normalizeDate(range.from) : undefined,
+        to: range.to ? normalizeDate(range.to) : undefined,
+      }
+    },
+    [normalizeDate]
+  )
+
+  const handleDateSelect = (range: DateRange | undefined) => {
+    setSelectedPreset("custom")
+    const normalizedRange = normalizeRange(range)
+    setDraftRange(normalizedRange)
+
+    if (normalizedRange?.from && normalizedRange?.to) {
+      onDateRangeChange(normalizedRange)
+      setOpen(false)
+    }
+  }
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (nextOpen) {
+      setDraftRange(normalizeRange(dateRange))
+    }
+  }
+
+  const normalizedDateRange = React.useMemo(
+    () => normalizeRange(dateRange),
+    [dateRange, normalizeRange]
+  )
+
+  const normalizedDraftRange = React.useMemo(
+    () => normalizeRange(draftRange),
+    [draftRange, normalizeRange]
+  )
+
+  const numberOfMonths =
+    isMobile || !normalizedDraftRange?.from || !normalizedDraftRange?.to
+      ? 1
+      : 2
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <Button
-          variant={"outline"}
+          variant="outline"
           className={cn(
             "w-full justify-start text-left font-normal",
             !dateRange && "text-muted-foreground"
           )}
         >
-          <CalendarIcon className="mr-2 h-4 w-4" />
+          <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
           {dateRange?.from ? (
             dateRange.to ? (
               <>
@@ -143,17 +166,26 @@ export function DateRangePicker({
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        className={cn(
+          "w-auto p-0",
+          "max-sm:w-[min(calc(100vw-1.5rem),20rem)] max-sm:max-h-[min(85vh,32rem)] max-sm:overflow-y-auto"
+        )}
+      >
         <div className="flex flex-col sm:flex-row">
           {presets.length > 0 && (
-            <div className="border-b sm:border-b-0 sm:border-r p-3">
-              <div className="space-y-2">
-                <p className="text-sm font-medium mb-2">Quick Select</p>
+            <div className="border-b p-3 sm:border-b-0 sm:border-r">
+              <p className="mb-2 text-sm font-medium">Quick Select</p>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-col sm:gap-0 sm:space-y-2">
                 {presets.map((preset) => (
                   <Button
                     key={preset.value}
-                    variant={selectedPreset === preset.value ? "default" : "ghost"}
-                    className="w-full justify-start"
+                    variant={
+                      selectedPreset === preset.value ? "default" : "ghost"
+                    }
+                    className="h-9 w-full justify-center px-2 text-xs sm:h-8 sm:justify-start sm:px-3 sm:text-sm"
                     size="sm"
                     onClick={() => handlePresetChange(preset.value)}
                   >
@@ -162,7 +194,7 @@ export function DateRangePicker({
                 ))}
                 <Button
                   variant={selectedPreset === "custom" ? "default" : "ghost"}
-                  className="w-full justify-start"
+                  className="h-9 w-full justify-center px-2 text-xs sm:h-8 sm:justify-start sm:px-3 sm:text-sm"
                   size="sm"
                   onClick={() => setSelectedPreset("custom")}
                 >
@@ -171,14 +203,18 @@ export function DateRangePicker({
               </div>
             </div>
           )}
-          <div className="p-3">
+          <div className="p-2 sm:p-3">
             <Calendar
+              className="w-full"
               initialFocus
               mode="range"
-              defaultMonth={normalizedDateRange?.from}
-              selected={normalizedDateRange}
+              resetOnSelect
+              defaultMonth={
+                normalizedDraftRange?.from ?? normalizedDateRange?.from
+              }
+              selected={normalizedDraftRange}
               onSelect={handleDateSelect}
-              numberOfMonths={normalizedDateRange?.from && normalizedDateRange?.to ? 2 : 1}
+              numberOfMonths={numberOfMonths}
             />
           </div>
         </div>
@@ -186,4 +222,3 @@ export function DateRangePicker({
     </Popover>
   )
 }
-
